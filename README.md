@@ -227,6 +227,14 @@ flowchart LR
 
 ## 快速开始
 
+> **本 fork（`mydengs/workbuddy2api-panel`）**：国际版登录链接已对齐官方
+> `platform=workbuddy-ai&version=5.12.4` 形态，其余与上游一致。
+> 完整安装与排障见 **[deploy/INSTALL.md](deploy/INSTALL.md)**，或直接一键部署：
+>
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/mydengs/workbuddy2api-panel/main/install.sh | bash
+> ```
+
 ### 环境要求
 
 - **Docker + Docker Compose**（服务端部署方式，镜像内已含低权限用户与全部工具脚本）——或
@@ -247,7 +255,7 @@ mkdir -p auths data && cp config.example.json config.json
 docker run -d --name workbuddy2api \
   -p 7863:7863 -e TZ=Asia/Shanghai \
   -v ./auths:/app/auths -v ./data:/app/data -v ./config.json:/app/config.json \
-  ghcr.io/linguo2625469/workbuddy2api-panel:latest
+  ghcr.io/mydengs/workbuddy2api-panel:latest
 
 # 3. 健康检查（无可用账号时返回 503）
 curl -s http://localhost:7863/healthz
@@ -263,7 +271,7 @@ curl -s http://localhost:7863/healthz
 
 ```bash
 # 1. 克隆
-git clone https://github.com/linguo2625469/workbuddy2api-panel.git
+git clone https://github.com/mydengs/workbuddy2api-panel.git
 cd workbuddy2api-panel
 
 # 2. 准备配置（compose 挂载此文件，缺失会导致容器启动失败）
