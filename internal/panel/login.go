@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/linguo2625469/workbuddy2api-panel/internal/auth"
@@ -33,10 +34,21 @@ const (
 
 // loginEndpoints 按 realm 返回设备授权三端点（auth/state、token、account）+ Origin。
 // realm=="global" → 国际版（workbuddy.ai 同域）；cn/非法/缺省 → CN（零回归）。
+// 官方桌面/Web 端登录页形态（2026-12 改版）：
+//   https://www.workbuddy.ai/login/?platform=workbuddy-ai&state=<state>&version=<ver>
+// 服务端 auth/state 只透传 platform、不校验取值（实测 platform=web / workbuddy-ai
+// 均返回 code=0 且 authUrl 原样回填），故 global 域改用官方 platform 值，
+// 避免登录页被识别成 CLI 设备流（风控指纹差异）。
+const globalLoginPlatform = "workbuddy-ai"
+
+// globalLoginVersion 与官方桌面端当前版本对齐（官方登录链接带 version 参数，
+// 服务端不回填，需在 authUrl 上补齐）。腾讯发版后按需更新。
+const globalLoginVersion = "5.12.4"
+
 func loginEndpoints(realm string) (state, token, account, origin string) {
 	if realm == "global" {
 		base := upstreamBaseGlobal
-		return base + "/v2/plugin/auth/state?platform=CLI",
+		return base + "/v2/plugin/auth/state?platform=" + globalLoginPlatform,
 			base + "/v2/plugin/auth/token?state=",
 			base + "/v2/plugin/login/account?state=",
 			originRefererGlobal
@@ -150,8 +162,22 @@ func (p *Panel) loginStart(w http.ResponseWriter, r *http.Request) {
 	}
 	p.logins[st.State] = loginSession{created: time.Now(), realm: realm}
 	p.loginMu.Unlock()
+	// global 域补 version 参数，使登录链接与官方桌面端完全同形。
+	authURL := st.AuthURL
+	if realm == "global" {
+		// 与官方登录页完全同形：/login/ 带尾斜杠（服务端签发的是 /login?，
+		// 浏览器会 301 补斜杠，这里直接给出最终形态，避免一次多余跳转）。
+		authURL = strings.Replace(authURL, "workbuddy.ai/login?", "workbuddy.ai/login/?", 1)
+		if !strings.Contains(authURL, "version=") {
+			sep := "?"
+			if strings.Contains(authURL, "?") {
+				sep = "&"
+			}
+			authURL += sep + "version=" + globalLoginVersion
+		}
+	}
 	log.Printf("panel: 发起 OAuth 添加账号 realm=%s（state=%s...）", realm, st.State[:min(8, len(st.State))])
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "url": st.AuthURL, "state": st.State, "realm": realm})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "url": authURL, "state": st.State, "realm": realm})
 }
 
 // loginPoll 轮询登录态。未完成 → {done:false}；完成 → 建凭证、落盘、热加载、签到。
